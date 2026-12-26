@@ -1,0 +1,46 @@
+:root {
+  color-scheme: dark;
+  --ground: #0e1424;
+  --raised: #182037;
+  --text: #e9edf8;
+  --quiet: #a3aeca;
+  --blood: #ff6a5c;
+  font: 16px/1.5 system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body { margin: 0; background: var(--ground); color: var(--text); }
+
+main { max-width: 1240px; margin: 0 auto; padding: 40px 24px 56px; }
+
+h1 { margin: 0; font-size: clamp(1.75rem, 4vw, 2.5rem); line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; }
+
+header p { margin: 8px 0 0; color: var(--quiet); }
+
+.control { display: flex; align-items: center; gap: 16px; margin-top: 28px; }
+
+input { flex: 1; min-width: 0; height: 32px; accent-color: var(--blood); cursor: pointer; }
+
+#verdict { margin: 12px 0 24px; font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.sides { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+
+section { min-width: 0; }
+
+h2 { display: flex; justify-content: space-between; margin: 0 0 8px; font-size: 1.125rem; }
+
+.time { font-variant-numeric: tabular-nums; }
+
+#blood .time { color: var(--blood); }
+
+canvas { display: block; width: 100%; aspect-ratio: 3 / 2; border-radius: 6px; }
+
+pre { margin: 16px 0 0; padding: 16px; overflow-x: auto; border-radius: 6px; background: var(--raised); font: 0.8125rem/1.6 ui-monospace, Menlo, monospace; }
+
+footer { margin-top: 24px; color: var(--quiet); font-size: 0.875rem; }
+
+@media (max-width: 720px) {
+  main { padding: 28px 16px 40px; }
+  .sides { grid-template-columns: 1fr; }
+}

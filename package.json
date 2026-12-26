@@ -1,0 +1,30 @@
+{
+  "name": "vite-plugin-blood",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Import .blood files from TypeScript, compiled to WebAssembly with generated types",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    }
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "bindings.js"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "demo": "vite demo",
+    "demo:build": "tsc -p demo && vite build demo"
+  },
+  "peerDependencies": {
+    "vite": ">=7"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}

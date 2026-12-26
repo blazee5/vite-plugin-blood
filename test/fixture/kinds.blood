@@ -1,0 +1,49 @@
+namespace fixture.kinds
+
+@export("max_u32")
+pub fn max_u32() -> u32 { 4294967295 }
+
+@export("max_u64")
+pub fn max_u64() -> u64 { 18446744073709551615 }
+
+@export("same_u8")
+pub fn same_u8(x: u8) -> u8 { x }
+
+@export("same_i16")
+pub fn same_i16(x: i16) -> i16 { x }
+
+@export("same_i64")
+pub fn same_i64(x: i64) -> i64 { x }
+
+@export("half")
+pub fn half(x: f32) -> f32 { x / 2.0 }
+
+@export("flip")
+pub fn flip(on: bool) -> bool { !on }
+
+@export("add_one")
+pub fn add_one(x: u32) -> u32 { x + 1 }
+
+@export("byte_at")
+pub fn byte_at(data: [u8], index: u32) -> u8 { data[index.to_u64()] }
+
+@export("set_first")
+pub fn set_first(mut data: [u8], value: u8) {
+    if data.len() > 0 { data[0] = value }
+}
+
+@export("scale")
+pub fn scale(src: [f64], mut dst: [f64], by: f64) -> u32 {
+    for i in 0..src.len() { dst[i] = src[i] * by }
+    src.len().to_u32()
+}
+
+@export("largest")
+pub fn largest(data: [u64]) -> u64 {
+    let best: u64 = 0
+    for x in data { if x > best { best = x } }
+    best
+}
+
+@export("call")
+pub fn call(x: u32) -> u32 { fixture.helper.twice(x) }

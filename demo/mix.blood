@@ -1,0 +1,12 @@
+namespace demo.mix
+
+@export("mix") @overflow(wrap)
+pub fn mix(a: [u8], b: [u8], mut out: [u8], amount: u32) {
+    let n = std.num.min(std.num.min(a.len(), b.len()), out.len())
+    let x = a[..n]
+    let y = b[..n]
+    let keep = 256 - amount
+    for i in 0..n {
+        out[i] = ((x[i].to_u32() * keep + y[i].to_u32() * amount) >> 8).to_u8()
+    }
+}
