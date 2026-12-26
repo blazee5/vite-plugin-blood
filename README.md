@@ -70,3 +70,7 @@ npm run demo
 ```
 
 Run the tests with `npm test`.
+
+## License
+
+[MIT](LICENSE)

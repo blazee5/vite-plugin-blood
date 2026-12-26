@@ -3,6 +3,7 @@
   "version": "0.0.1",
   "private": true,
   "description": "Import .blood files from TypeScript, compiled to WebAssembly with generated types",
+  "license": "MIT",
   "type": "module",
   "exports": {
     ".": {
