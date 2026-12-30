@@ -20,11 +20,13 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+      - run: npm ci
+      - name: Build the demo without Blood
+        run: npm run demo:build
       - name: Install the latest Blood
         run: |
           curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/HEAD/tools/install/install.sh -o "$RUNNER_TEMP/install.sh"
           sh "$RUNNER_TEMP/install.sh"
           ~/.blood/bin/blood --version
-      - run: npm ci
       - run: npm test
       - run: npm run demo:build

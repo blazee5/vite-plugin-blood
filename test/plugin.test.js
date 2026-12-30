@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
@@ -16,6 +16,29 @@ const here = fileURLToPath(new URL(".", import.meta.url));
 let dir;
 let server;
 let kinds;
+
+async function bundle(root, entry) {
+  await writeFile(join(root, "main.js"), `export * from "${entry}";\n`);
+  await build({ root, configFile: false, logLevel: "silent", plugins: [blood()], build: { lib: { entry: join(root, "main.js"), formats: ["es"], fileName: () => "main.mjs" } } });
+  return (await readFile(join(root, "dist/main.mjs"), "utf8")).replaceAll(/^\/\/.*$/gm, "");
+}
+
+async function withoutBlood(action) {
+  const before = process.env.BLOOD;
+  process.env.BLOOD = join(tmpdir(), "no-such-blood");
+  try {
+    return await action();
+  } finally {
+    if (before === undefined) delete process.env.BLOOD;
+    else process.env.BLOOD = before;
+  }
+}
+
+async function temporary(t) {
+  const path = await mkdtemp(join(tmpdir(), "blood-saved-"));
+  t.after(() => rm(path, { recursive: true, force: true }));
+  return path;
+}
 
 before(async () => {
   dir = await mkdtemp(join(tmpdir(), "blood-test-"));
@@ -144,4 +167,57 @@ test("a production build runs", async () => {
   await build({ root: dir, configFile: false, logLevel: "silent", plugins: [blood()], build: { lib: { entry: join(dir, "main.js"), formats: ["es"], fileName: () => "main.mjs" } } });
   const built = await import(pathToFileURL(join(dir, "dist/main.mjs")));
   assert.equal(built.add_one(41), 42);
+});
+
+test("without Blood the build is the same, in another folder and with Windows line endings", async (t) => {
+  const built = await temporary(t);
+  const checkout = await temporary(t);
+  await cp(join(here, "fixture"), built, { recursive: true });
+  const expected = await bundle(built, "./kinds.blood");
+  await cp(built, checkout, { recursive: true });
+  for (const name of ["kinds.blood", "helper.blood", "package.blood"]) {
+    const text = await readFile(join(checkout, name), "utf8");
+    await writeFile(join(checkout, name), text.replaceAll("\n", "\r\n"));
+  }
+  assert.equal(await withoutBlood(() => bundle(checkout, "./kinds.blood")), expected);
+  const module = await import(pathToFileURL(join(checkout, "dist/main.mjs")));
+  assert.equal(module.max_u32(), 4294967295);
+  assert.equal(module.call(21), 42);
+});
+
+test("without Blood a missing or outdated file is refused", async (t) => {
+  const root = await temporary(t);
+  await cp(join(here, "fixture"), root, { recursive: true });
+  await assert.rejects(withoutBlood(() => bundle(root, "./kinds.blood")), /Blood is not installed and there is no kinds\.blood\.wasm/);
+  await bundle(root, "./kinds.blood");
+  await writeFile(join(root, "helper.blood"), "namespace fixture.helper\n\npub fn twice(x: u32) -> u32 { x * 3 }\n");
+  await assert.rejects(withoutBlood(() => bundle(root, "./kinds.blood")), /kinds\.blood\.wasm is out of date/);
+});
+
+test("without Blood a change in another workspace member or the lock file is refused", async (t) => {
+  const root = await temporary(t);
+  const files = {
+    "workspace.blood": 'Workspace { members: ["app", "shared"] }\n',
+    "app/package.blood": 'Package {\n    name: "app",\n    deps: [Dep { name: "shared" }],\n    ffi: Ffi { symbols: ["*"] },\n}\n',
+    "app/main.blood": 'namespace app.main\n\n@export("twice")\npub fn twice(x: u32) -> u32 { shared.math.twice(x) }\n',
+    "shared/package.blood": 'Package {\n    name: "shared",\n}\n',
+    "shared/math.blood": "namespace shared.math\n\npub fn twice(x: u32) -> u32 { x * 2 }\n",
+  };
+  for (const name of ["app", "shared"]) await mkdir(join(root, name));
+  for (const [name, text] of Object.entries(files)) await writeFile(join(root, name), text);
+  await bundle(root, "./app/main.blood");
+  await withoutBlood(() => bundle(root, "./app/main.blood"));
+  await writeFile(join(root, "package.lock"), "changed\n");
+  await assert.rejects(withoutBlood(() => bundle(root, "./app/main.blood")), /out of date/);
+  await rm(join(root, "package.lock"));
+  await writeFile(join(root, "shared/math.blood"), files["shared/math.blood"].replace("* 2", "* 3"));
+  await assert.rejects(withoutBlood(() => bundle(root, "./app/main.blood")), /out of date/);
+});
+
+test("a compile error is reported even when a saved file exists", async (t) => {
+  const root = await temporary(t);
+  await cp(join(here, "fixture"), root, { recursive: true });
+  await bundle(root, "./kinds.blood");
+  await writeFile(join(root, "helper.blood"), 'namespace fixture.helper\n\npub fn twice(x: u32) -> u32 { x * "a" }\n');
+  await assert.rejects(bundle(root, "./kinds.blood"), /found `str`/);
 });

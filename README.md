@@ -10,7 +10,7 @@ mix(day, night, out, 128);
 
 ## Use it
 
-You need [Blood](https://github.com/anomalyco/blood) 0.0.28, Vite 7 or 8, and `wasm-ld`. Get the linker with `brew install lld`. If you have Rust, the plugin uses the linker that comes with it.
+You need [Blood](https://github.com/anomalyco/blood) 0.0.28, Vite 7 or 8, and `wasm-ld`. Get the linker with `brew install lld`. If you have Rust, the plugin uses the linker that comes with it. Only people who change Blood code need Blood and the linker: see [Build without Blood](#build-without-blood).
 
 Install the plugin:
 
@@ -44,7 +44,13 @@ namespace demo.mix
 pub fn add_one(x: u32) -> u32 { x + 1 }
 ```
 
-The plugin writes `mix.blood.d.ts` next to the source each time Vite loads the file. Commit it, so `tsc` works before the first build.
+The plugin writes `mix.blood.d.ts` and `mix.blood.wasm` next to the source each time Vite loads the file. Commit both. The first lets `tsc` work before the first build, and the second lets others build without Blood.
+
+## Build without Blood
+
+If Blood is not installed, for example on Vercel, Netlify or a teammate's computer, the plugin uses the committed `mix.blood.wasm`. There is nothing to configure.
+
+If the Blood code changed after that file was built, the build stops and says so, so old code never ships unnoticed. Build once where Blood is installed and commit the new file. The check covers `.blood`, `.c` and `.h` files and `package.lock` in the package, or in the whole workspace if there is a `workspace.blood`.
 
 ## Types
 
