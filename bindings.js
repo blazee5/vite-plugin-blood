@@ -89,7 +89,7 @@ function binding({ name, returns, params }, index) {
 }
 
 export function bindings(wasm, functions) {
-  return `const module = await WebAssembly.compile(Uint8Array.from(atob("${wasm.toString("base64")}"), (c) => c.charCodeAt(0)));
+  return `const module = new WebAssembly.Module(Uint8Array.from(atob("${wasm.toString("base64")}"), (c) => c.charCodeAt(0)));
 const TRAPS = { 1: "arithmetic overflow", 4: "index out of bounds" };
 let wasm;
 function start() {

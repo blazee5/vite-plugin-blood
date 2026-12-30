@@ -52,6 +52,17 @@ If Blood is not installed, for example on Vercel, Netlify or a teammate's comput
 
 If the Blood code changed after that file was built, the build stops and says so, so old code never ships unnoticed. Build once where Blood is installed and commit the new file. The check covers `.blood`, `.c` and `.h` files and `package.lock` in the package, or in the whole workspace if there is a `workspace.blood`.
 
+## Use it in a web worker
+
+Vite builds workers with their own plugin list, so add the plugin there too:
+
+```ts
+export default {
+  plugins: [blood()],
+  worker: { plugins: () => [blood()] },
+};
+```
+
 ## Types
 
 | Blood | TypeScript |
@@ -68,6 +79,7 @@ If the Blood code changed after that file was built, the build stops and says so
 - Strings and structs are not supported. Encode text with `TextEncoder` and pass the bytes.
 - Slices are copied into WebAssembly on each call, and `mut` slices are copied back. Do not pass overlapping arrays as two `mut` slices: the last copy wins.
 - The WebAssembly is stored inside the JavaScript as base64, which makes it about a third larger before gzip.
+- The module is compiled as soon as it is imported. Chrome refuses modules over 8 MB on the main thread, so import those in a worker.
 
 ## Try the demo
 
