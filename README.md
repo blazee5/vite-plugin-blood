@@ -10,12 +10,12 @@ mix(day, night, out, 128);
 
 ## Use it
 
-You need [Blood](https://github.com/anomalyco/blood) 0.0.23, Vite 7 or 8, and `wasm-ld`. Get the linker with `brew install lld`. If you have Rust, the plugin uses the linker that comes with it.
+You need [Blood](https://github.com/anomalyco/blood) 0.0.28, Vite 7 or 8, and `wasm-ld`. Get the linker with `brew install lld`. If you have Rust, the plugin uses the linker that comes with it.
 
-The plugin is not on npm yet. Install it from GitHub:
+Install the plugin:
 
 ```sh
-npm install -D github:blazee5/vite-plugin-blood
+npm install -D vite-plugin-blood
 ```
 
 Then add it to `vite.config.ts`:
@@ -57,6 +57,7 @@ The plugin writes `mix.blood.d.ts` next to the source each time Vite loads the f
 | `mut [T]` | the same array, and writes come back to it |
 
 - An integer that does not fit throws a `RangeError`.
+- An array of another type throws a `TypeError`.
 - If Blood stops on an error such as a bad index, the call throws. The module then restarts with fresh memory, so Blood globals are reset.
 - Strings and structs are not supported. Encode text with `TextEncoder` and pass the bytes.
 - Slices are copied into WebAssembly on each call, and `mut` slices are copied back. Do not pass overlapping arrays as two `mut` slices: the last copy wins.
