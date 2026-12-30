@@ -1,12 +1,14 @@
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
-import { basename, delimiter, dirname, join, resolve } from "node:path";
+import { basename, delimiter, dirname, join, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import { bindings, declarations, parseHeader } from "./bindings.js";
 
 const run = promisify(execFile);
+const SECTION = "vite-plugin-blood";
 
 function bloodPath() {
   const installed = join(homedir(), ".blood/bin/blood");
@@ -22,21 +24,37 @@ async function buildEnv() {
   return linker && existsSync(linker) ? { ...env, BLOOD_WASM_LD: linker } : env;
 }
 
-function findPackage(file) {
-  for (let dir = dirname(file); ; dir = dirname(dir)) {
-    if (existsSync(join(dir, "package.blood"))) return dir;
-    if (dir === dirname(dir)) throw new Error(`No package.blood found in the folders above ${file}`);
+function findUp(from, name) {
+  for (let dir = from; ; dir = dirname(dir)) {
+    if (existsSync(join(dir, name))) return dir;
+    if (dir === dirname(dir)) return null;
   }
 }
 
-async function packageFiles(dir) {
+function findPackage(file) {
+  const root = findUp(dirname(file), "package.blood");
+  if (!root) throw new Error(`No package.blood found in the folders above ${file}`);
+  return root;
+}
+
+async function sourceFiles(dir) {
   const entries = await readdir(dir, { withFileTypes: true });
   const nested = entries.map((entry) => {
     const path = join(dir, entry.name);
-    if (entry.isDirectory()) return entry.name === "node_modules" || entry.name.startsWith(".") ? [] : packageFiles(path);
-    return entry.name.endsWith(".blood") ? [path] : [];
+    if (entry.isDirectory()) return entry.name === "node_modules" || entry.name.startsWith(".") ? [] : sourceFiles(path);
+    return /\.(blood|c|h)$|^package\.lock$/.test(entry.name) ? [path] : [];
   });
   return (await Promise.all(nested)).flat();
+}
+
+async function hashFiles(files, base) {
+  const hash = createHash("sha256");
+  const names = files.map((path) => relative(base, path).replaceAll(sep, "/")).sort();
+  for (const name of names) {
+    const text = (await readFile(join(base, name), "utf8")).replaceAll("\r\n", "\n");
+    hash.update(JSON.stringify([name, text]));
+  }
+  return hash.digest("hex");
 }
 
 function buildError(error, root) {
@@ -63,11 +81,39 @@ async function compile(file, root) {
   }
 }
 
-async function writeTypes(file, functions) {
-  const path = `${file}.d.ts`;
-  const text = declarations(functions);
-  const current = await readFile(path, "utf8").catch(() => null);
-  if (current !== text) await writeFile(path, text);
+const bloodIsMissing = (error) => error.code === "ENOENT" && error.syscall?.startsWith("spawn");
+
+function leb128(value) {
+  const bytes = [];
+  for (; value > 127; value >>>= 7) bytes.push((value & 127) | 128);
+  return Buffer.from([...bytes, value]);
+}
+
+function pack(wasm, functions, sources) {
+  const info = JSON.stringify({ sources, size: wasm.length, functions });
+  const section = Buffer.concat([leb128(SECTION.length), Buffer.from(SECTION + info)]);
+  return Buffer.concat([wasm, Buffer.from([0]), leb128(section.length), section]);
+}
+
+async function readSaved(file, sources) {
+  const path = `${file}.wasm`;
+  const name = basename(path);
+  if (!existsSync(path)) {
+    throw new Error(`Blood is not installed and there is no ${name}. Install Blood, or build once where it is installed and commit ${name}`);
+  }
+  const saved = await readFile(path);
+  const [section] = WebAssembly.Module.customSections(new WebAssembly.Module(saved), SECTION);
+  const info = section && JSON.parse(Buffer.from(section).toString());
+  if (info?.sources !== sources) {
+    throw new Error(`Blood is not installed and ${name} is out of date: the Blood files changed after it was built. Build again where Blood is installed and commit ${name}`);
+  }
+  return { wasm: saved.subarray(0, info.size), functions: info.functions };
+}
+
+async function writeIfChanged(path, data) {
+  const bytes = Buffer.from(data);
+  const current = await readFile(path).catch(() => null);
+  if (!current?.equals(bytes)) await writeFile(path, bytes);
 }
 
 export default function blood() {
@@ -78,10 +124,17 @@ export default function blood() {
       let root;
       try {
         root = findPackage(id);
-        for (const path of await packageFiles(root)) if (path !== id) this.addWatchFile(path);
-        const { wasm, functions } = await compile(id, root);
+        const base = findUp(root, "workspace.blood") ?? root;
+        const files = await sourceFiles(base);
+        for (const path of files) if (path !== id) this.addWatchFile(path);
+        const sources = await hashFiles(files, base);
+        const { wasm, functions } = await compile(id, root).catch((error) => {
+          if (bloodIsMissing(error)) return readSaved(id, sources);
+          throw error;
+        });
         if (!functions.length) throw new Error(`${basename(id)} has no @export functions`);
-        await writeTypes(id, functions);
+        await writeIfChanged(`${id}.d.ts`, declarations(functions));
+        await writeIfChanged(`${id}.wasm`, pack(wasm, functions, sources));
         return { code: bindings(wasm, functions), map: null, moduleType: "js" };
       } catch (error) {
         this.error(buildError(error, root ?? dirname(id)));
