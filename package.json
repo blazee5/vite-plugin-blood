@@ -1,6 +1,6 @@
 {
   "name": "vite-plugin-blood",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Import .blood files from TypeScript, compiled to WebAssembly with generated types",
   "license": "MIT",
   "repository": {
