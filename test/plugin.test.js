@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { runInNewContext } from "node:vm";
+import { createContext, runInContext, runInNewContext } from "node:vm";
 import { build, createServer } from "vite";
 import { parseHeader } from "../bindings.js";
 import blood from "../index.js";
@@ -220,4 +220,21 @@ test("a compile error is reported even when a saved file exists", async (t) => {
   await bundle(root, "./kinds.blood");
   await writeFile(join(root, "helper.blood"), 'namespace fixture.helper\n\npub fn twice(x: u32) -> u32 { x * "a" }\n');
   await assert.rejects(bundle(root, "./kinds.blood"), /found `str`/);
+});
+
+test("a web worker answers a message sent as soon as its script has run", async (t) => {
+  const root = await temporary(t);
+  await cp(join(here, "fixture"), root, { recursive: true });
+  await writeFile(join(root, "index.html"), '<script type="module" src="./page.js"></script>\n');
+  await writeFile(join(root, "page.js"), 'new Worker(new URL("./worker.js", import.meta.url), { type: "module" }).postMessage(41);\n');
+  await writeFile(join(root, "worker.js"), 'import { add_one } from "./kinds.blood";\nself.onmessage = ({ data }) => self.postMessage(add_one(data));\n');
+  await build({ root, configFile: false, logLevel: "silent", plugins: [blood()], worker: { plugins: () => [blood()] } });
+  const assets = join(root, "dist/assets");
+  const file = (await readdir(assets)).find((name) => name.startsWith("worker"));
+  const answers = [];
+  const scope = createContext({ atob, postMessage: (value) => answers.push(value) });
+  scope.self = scope;
+  runInContext(await readFile(join(assets, file), "utf8"), scope);
+  scope.onmessage({ data: 41 });
+  assert.deepEqual(answers, [42]);
 });
