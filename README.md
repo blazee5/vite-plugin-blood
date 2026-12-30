@@ -10,7 +10,7 @@ mix(day, night, out, 128);
 
 ## Use it
 
-You need [Blood](https://github.com/anomalyco/blood) 0.0.23, Vite 7 or 8, and `wasm-ld`. Get the linker with `brew install lld`. If you have Rust, the plugin uses the linker that comes with it.
+You need [Blood](https://github.com/anomalyco/blood) 0.0.28, Vite 7 or 8, and `wasm-ld`. Get the linker with `brew install lld`. If you have Rust, the plugin uses the linker that comes with it.
 
 The plugin is not on npm yet. Install it from GitHub:
 
