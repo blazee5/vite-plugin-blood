@@ -6,6 +6,7 @@ import { after, before, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { runInNewContext } from "node:vm";
 import { build, createServer } from "vite";
 import { parseHeader } from "../bindings.js";
 import blood from "../index.js";
@@ -44,6 +45,19 @@ test("a number that does not fit is refused instead of wrapping", () => {
   assert.throws(() => kinds.add_one(-1), RangeError);
   assert.throws(() => kinds.add_one(1.5), RangeError);
   assert.throws(() => kinds.same_i64(1), RangeError);
+});
+
+test("an array of another type is refused instead of converted", () => {
+  assert.throws(() => kinds.byte_at(new Float64Array([1.7, 300]), 1), { name: "TypeError", message: "data must be Uint8Array or Uint8ClampedArray" });
+  assert.throws(() => kinds.largest(new BigInt64Array([-1n])), { name: "TypeError", message: "data must be BigUint64Array" });
+  for (const value of [[1, 2, 3], "abc", undefined, null]) assert.throws(() => kinds.byte_at(value, 0), TypeError);
+  assert.throws(() => kinds.scale(new Float64Array(1), new Float32Array(1), 2), /dst must be Float64Array/);
+});
+
+test("byte arrays from Node, a canvas or another realm are accepted", () => {
+  assert.equal(kinds.byte_at(Buffer.from([1, 2, 3]), 1), 2);
+  assert.equal(kinds.byte_at(new Uint8ClampedArray([1, 2, 3]), 1), 2);
+  assert.equal(kinds.byte_at(runInNewContext("new Uint8Array([1, 2, 3])"), 1), 2);
 });
 
 test("writes reach only the view that was passed", () => {

@@ -18,6 +18,7 @@ const RETURNS = {
 };
 
 const arrayOf = (type) => INTEGERS[type]?.[0] ?? FLOATS[type];
+const accepted = (type) => (type === "uint8_t" ? ["Uint8Array", "Uint8ClampedArray"] : [arrayOf(type)]);
 const isScalar = (type) => type === "bool" || arrayOf(type) !== undefined;
 const literal = (value) => (typeof value === "bigint" ? `${value}n` : `${value}`);
 
@@ -46,7 +47,7 @@ export function parseHeader(header) {
 }
 
 function typeOf({ type, slice }) {
-  if (slice) return type === "uint8_t" ? "Uint8Array | Uint8ClampedArray" : arrayOf(type);
+  if (slice) return accepted(type).join(" | ");
   if (type === "bool") return "boolean";
   return type === "uint64_t" || type === "int64_t" ? "bigint" : "number";
 }
@@ -75,6 +76,7 @@ function binding({ name, returns, params }, index) {
   return [
     `function f${index}(${all.map(({ i }) => `a${i}`).join(", ")}) {`,
     ...all.filter((param) => !param.slice).map((param) => `  const p${param.i} = ${scalar(param, param.i)};`),
+    ...slices.map(({ name, type, i }) => `  array(a${i}, ${JSON.stringify(accepted(type))}, ${JSON.stringify(name)});`),
     ...slices.map((param) => `  const p${param.i} = allocate(${size(param)});`),
     ...slices.map((param) => `  ${view(param)}.set(a${param.i});`),
     `  const result = call(${JSON.stringify(name)}, [${args.join(", ")}]);`,
@@ -106,6 +108,9 @@ function allocate(size) {
 }
 function release(pointer, size) {
   if (pointer !== 0) wasm.blood_free(pointer, size);
+}
+function array(value, types, name) {
+  if (!types.includes(value?.[Symbol.toStringTag])) throw new TypeError(\`\${name} must be \${types.join(" or ")}\`);
 }
 function integer(value, min, max, name) {
   if (typeof value !== typeof min || value < min || value > max || (typeof value === "number" && !Number.isInteger(value))) {
