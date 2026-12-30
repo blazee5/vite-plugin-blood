@@ -1,9 +1,19 @@
 {
   "name": "vite-plugin-blood",
   "version": "0.0.1",
-  "private": true,
   "description": "Import .blood files from TypeScript, compiled to WebAssembly with generated types",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/blazee5/vite-plugin-blood.git"
+  },
+  "keywords": [
+    "vite-plugin",
+    "blood",
+    "webassembly",
+    "wasm",
+    "typescript"
+  ],
   "type": "module",
   "exports": {
     ".": {

@@ -12,10 +12,10 @@ mix(day, night, out, 128);
 
 You need [Blood](https://github.com/anomalyco/blood) 0.0.28, Vite 7 or 8, and `wasm-ld`. Get the linker with `brew install lld`. If you have Rust, the plugin uses the linker that comes with it.
 
-The plugin is not on npm yet. Install it from GitHub:
+Install the plugin:
 
 ```sh
-npm install -D github:blazee5/vite-plugin-blood
+npm install -D vite-plugin-blood
 ```
 
 Then add it to `vite.config.ts`:
